@@ -296,6 +296,7 @@ func (r *renderer) quote(lines []string, i int) int {
 
 type item struct {
 	lines []string
+	task  string // "", " " or "x"
 }
 
 func (r *renderer) list(lines []string, i int) int {
@@ -347,6 +348,10 @@ func (r *renderer) list(lines []string, i int) int {
 			}
 			break
 		}
+		if t := reTask.FindStringSubmatch(it.lines[0]); t != nil {
+			it.task = strings.ToLower(t[1])
+			it.lines[0] = it.lines[0][len(t[0]):]
+		}
 		for k := 0; k+1 < len(it.lines); k++ {
 			if blank(it.lines[k]) && !blank(it.lines[k+1]) {
 				loose = true
@@ -373,14 +378,33 @@ func (r *renderer) list(lines []string, i int) int {
 	if ordered && start != 1 {
 		attr = ` start="` + strconv.Itoa(start) + `"`
 	}
+	if hasTasks(items) {
+		attr += ` class="tasks"`
+	}
 	r.out.WriteString("<" + tag + attr + ">\n")
 	for _, it := range items {
 		r.out.WriteString("<li>")
+		if it.task != "" {
+			checked := ""
+			if it.task == "x" {
+				checked = " checked"
+			}
+			r.out.WriteString(`<input type="checkbox" disabled` + checked + `> `)
+		}
 		r.blocks(it.lines, !loose)
 		r.out.WriteString("</li>\n")
 	}
 	r.out.WriteString("</" + tag + ">\n")
 	return i
+}
+
+func hasTasks(items []item) bool {
+	for _, it := range items {
+		if it.task != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // cells splits a table row on unescaped pipes outside code spans.
