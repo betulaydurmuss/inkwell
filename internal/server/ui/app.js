@@ -10,6 +10,7 @@
     page: { render: readView, nav: "" },
     edit: { render: editView, nav: "" },
     pages: { render: pagesView },
+    tags: { render: tagsView },
   };
 
   const state = { meta: null, route: null, seq: 0, dirty: false, editing: null };
@@ -275,6 +276,18 @@
     const words = pages.reduce((n, p) => n + p.words, 0);
     return head("Pages", `${plural(pages.length, "page", "pages")}, ${words.toLocaleString("en-GB")} words`) +
       `<div class="az">${[...groups].map(([k, ps]) => `<section><h2>${esc(k)}</h2><ul>${ps.map((p) => `<li>${link(p.slug, p.title)}<small>${p.backlinks || ""}</small></li>`).join("")}</ul></section>`).join("")}</div>`;
+  }
+
+  /* ---------- tags ---------- */
+  async function tagsView(route) {
+    if (route.tag) {
+      const pages = await api("/api/pages?tag=" + encodeURIComponent(route.tag));
+      return `<div class="column">` + head("#" + route.tag, `${plural(pages.length, "page", "pages")} · <a href="#/tags">all tags</a>`) +
+        `<ul class="list">${pages.map((p) => `<li>${link(p.slug, p.title)}<small>${esc(ago(p.modified))}</small><p>${p.tags.filter((t) => t !== route.tag).map((t) => `<a class="tag" href="#/tags/${esc(t)}">#${esc(t)}</a>`).join(" ")}</p></li>`).join("")}</ul></div>`;
+    }
+    const tags = await api("/api/tags");
+    return `<div class="column">` + head("Tags", plural(tags.length, "tag", "tags")) +
+      `<p class="cloud">${tags.map((t) => `<a href="#/tags/${esc(t.name)}">#${esc(t.name)}</a><small>${t.pages.length}</small>`).join(" ")}</p></div>`;
   }
 
   /* ---------- start ---------- */
