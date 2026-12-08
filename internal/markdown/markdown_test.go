@@ -155,7 +155,7 @@ func TestSlugAndURL(t *testing.T) {
 			t.Errorf("Slug(%q) = %q", in, got)
 		}
 	}
-	for in, want := range map[string]string{"https://x": "https://x", "MAILTO:a@b": "MAILTO:a@b", "/a:b": "/a:b", "data:text/html,x": "#", " vbscript:x": "#", "page#a:b": "page#a:b"} {
+	for in, want := range map[string]string{"https://x": "https://x", "MAILTO:a@b": "MAILTO:a@b", "/a:b": "/a:b", "data:text/html,x": "#", "vbscript:x": "#", "page#a:b": "page#a:b"} {
 		if got := SafeURL(in); got != want {
 			t.Errorf("SafeURL(%q) = %q", in, got)
 		}

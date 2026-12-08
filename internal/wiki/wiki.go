@@ -568,7 +568,7 @@ func (w *Wiki) Save(slug, src, base string) (*Page, error) {
 	if exists {
 		path = filepath.Join(w.dir, filepath.FromSlash(cur.Path))
 		// The file may have changed on disk since the last scan.
-		if b, err := os.ReadFile(path); err == nil && hash(string(b)) != base {
+		if b, err := os.ReadFile(path); err == nil && hash(string(b)) != base { //nolint:gosec // a page of this wiki
 			return nil, ErrConflict
 		}
 	} else if base != "" {

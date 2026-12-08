@@ -428,9 +428,10 @@ func cells(row string) []string {
 			continue
 		case c == '`':
 			n := run(row, i, '`')
-			if code == 0 {
+			switch code {
+			case 0:
 				code = n
-			} else if code == n {
+			case n:
 				code = 0
 			}
 			cur.WriteString(row[i : i+n])
