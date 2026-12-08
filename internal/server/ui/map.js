@@ -21,7 +21,9 @@
       d.y = h / 2 + Math.sin(a) * h * 0.3;
       d.vx = 0; d.vy = 0;
     });
-    const k = Math.sqrt((w * h) / Math.max(n, 1)) * 0.55;
+    const k = Math.sqrt((w * h) / Math.max(n, 1)) * 0.8;
+    const degree = new Map(nodes.map((d) => [d, 0]));
+    for (const e of edges) { degree.set(e.s, degree.get(e.s) + 1); degree.set(e.t, degree.get(e.t) + 1); }
     for (let step = 0; step < 320; step++) {
       const heat = 1 - step / 320;
       for (let i = 0; i < n; i++) {
@@ -30,6 +32,8 @@
           const b = nodes[j];
           let dx = a.x - b.x, dy = a.y - b.y;
           const d2 = Math.max(dx * dx + dy * dy, 1);
+          // Far apart, they no longer push; a lone page then stays near the rest.
+          if (d2 > 9 * k * k) continue;
           const f = (k * k) / d2;
           a.vx += dx * f * 0.02; a.vy += dy * f * 0.02;
           b.vx -= dx * f * 0.02; b.vy -= dy * f * 0.02;
@@ -43,8 +47,9 @@
         e.t.vx -= dx * f; e.t.vy -= dy * f;
       }
       for (const d of nodes) {
-        d.vx += (w / 2 - d.x) * 0.004;
-        d.vy += (h / 2 - d.y) * 0.004;
+        const pull = degree.get(d) ? 0.004 : 0.03;
+        d.vx += (w / 2 - d.x) * pull;
+        d.vy += (h / 2 - d.y) * pull;
         d.x += Math.max(-20, Math.min(20, d.vx)) * heat;
         d.y += Math.max(-20, Math.min(20, d.vy)) * heat;
         d.vx *= 0.6; d.vy *= 0.6;
