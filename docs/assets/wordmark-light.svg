@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="96" viewBox="0 0 460 96">
+  <path d="M24 26h36l-6 12v24a12 12 0 0 1-24 0V38z" fill="#2f4fa8"/>
+  <rect x="20" y="18" width="44" height="9" rx="3" fill="#222220"/>
+  <text x="88" y="62" font-family="Charter, Georgia, serif" font-size="50" font-weight="600" fill="#222220">inkwell</text>
+  <text x="90" y="86" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" letter-spacing="0.4" fill="#8a877e">a folder of Markdown, read and written as a wiki</text>
+</svg>
