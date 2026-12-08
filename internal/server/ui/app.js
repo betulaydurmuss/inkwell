@@ -11,6 +11,7 @@
     edit: { render: editView, nav: "" },
     pages: { render: pagesView },
     tags: { render: tagsView },
+    map: { render: mapView },
   };
 
   const state = { meta: null, route: null, seq: 0, dirty: false, editing: null };
@@ -288,6 +289,14 @@
     const tags = await api("/api/tags");
     return `<div class="column">` + head("Tags", plural(tags.length, "tag", "tags")) +
       `<p class="cloud">${tags.map((t) => `<a href="#/tags/${esc(t.name)}">#${esc(t.name)}</a><small>${t.pages.length}</small>`).join(" ")}</p></div>`;
+  }
+
+  /* ---------- map ---------- */
+  async function mapView() {
+    const g = await api("/api/graph");
+    VIEWS.map.after = () => window.InkMap.draw($("#map"), g, (slug) => { location.hash = "#/page/" + slug; });
+    return head("Map", `${plural(g.nodes.length, "page", "pages")} and ${plural(g.edges.length, "link", "links")} between them. Bigger dots are linked to more; dashed ones are not written yet.`) +
+      `<div id="map"></div>`;
   }
 
   /* ---------- start ---------- */
