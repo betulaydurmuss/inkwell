@@ -180,6 +180,8 @@ func (r *renderer) blocks(lines []string, tight bool) {
 			i = r.quote(lines, i)
 		case reItem.MatchString(l):
 			i = r.list(lines, i)
+		case i+1 < len(lines) && strings.Contains(l, "|") && reDelim.MatchString(lines[i+1]) && cells(l) != nil && len(cells(l)) == len(cells(lines[i+1])):
+			i = r.table(lines, i)
 		default:
 			i = r.paragraph(lines, i, tight)
 		}
@@ -381,10 +383,93 @@ func (r *renderer) list(lines []string, i int) int {
 	return i
 }
 
+// cells splits a table row on unescaped pipes outside code spans.
+func cells(row string) []string {
+	row = strings.TrimSpace(row)
+	row = strings.TrimPrefix(row, "|")
+	if strings.HasSuffix(row, "|") && !strings.HasSuffix(row, `\|`) {
+		row = row[:len(row)-1]
+	}
+	var out []string
+	var cur strings.Builder
+	code := 0
+	for i := 0; i < len(row); i++ {
+		c := row[i]
+		switch {
+		case c == '\\' && i+1 < len(row) && row[i+1] == '|':
+			cur.WriteByte('|')
+			i++
+			continue
+		case c == '`':
+			n := run(row, i, '`')
+			if code == 0 {
+				code = n
+			} else if code == n {
+				code = 0
+			}
+			cur.WriteString(row[i : i+n])
+			i += n - 1
+			continue
+		case c == '|' && code == 0:
+			out = append(out, strings.TrimSpace(cur.String()))
+			cur.Reset()
+			continue
+		}
+		cur.WriteByte(c)
+	}
+	return append(out, strings.TrimSpace(cur.String()))
+}
+
+func (r *renderer) table(lines []string, i int) int {
+	head := cells(lines[i])
+	var align []string
+	for _, d := range cells(lines[i+1]) {
+		switch {
+		case strings.HasPrefix(d, ":") && strings.HasSuffix(d, ":"):
+			align = append(align, ` class="center"`)
+		case strings.HasSuffix(d, ":"):
+			align = append(align, ` class="right"`)
+		default:
+			align = append(align, "")
+		}
+	}
+	row := func(cs []string, tag string) {
+		r.out.WriteString("<tr>")
+		for k := range head {
+			v := ""
+			if k < len(cs) {
+				v = cs[k]
+			}
+			r.startBlock()
+			h, p := r.inline(v, true)
+			r.endBlock(p)
+			r.out.WriteString("<" + tag + align[k] + ">" + h + "</" + tag + ">")
+		}
+		r.out.WriteString("</tr>\n")
+	}
+	r.out.WriteString("<table>\n<thead>\n")
+	row(head, "th")
+	r.out.WriteString("</thead>\n")
+	i += 2
+	if i < len(lines) && !blank(lines[i]) && strings.Contains(lines[i], "|") {
+		r.out.WriteString("<tbody>\n")
+		for i < len(lines) && !blank(lines[i]) && strings.Contains(lines[i], "|") && !interrupts(lines[i]) {
+			row(cells(lines[i]), "td")
+			i++
+		}
+		r.out.WriteString("</tbody>\n")
+	}
+	r.out.WriteString("</table>\n")
+	return i
+}
+
 func (r *renderer) paragraph(lines []string, i int, tight bool) int {
 	var para []string
 	for i < len(lines) && !blank(lines[i]) {
 		if len(para) > 0 && interrupts(lines[i]) {
+			break
+		}
+		if len(para) > 0 && strings.Contains(lines[i], "|") && i+1 < len(lines) && reDelim.MatchString(lines[i+1]) {
 			break
 		}
 		para = append(para, strings.TrimLeft(lines[i], " \t"))
