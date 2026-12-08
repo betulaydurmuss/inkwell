@@ -115,6 +115,8 @@ code, pre, textarea { font-family: var(--mono); }
 .az h2 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 6px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
 .az ul { list-style: none; padding: 0; margin: 0; }
 .az li { margin: 0 0 4px; }
+.az a, .list a, .back li a { text-decoration: none; }
+.az a:hover, .list a:hover, .back li a:hover { text-decoration: underline; }
 .az small, .list small { font: 12px var(--sans); color: var(--muted); margin-left: 8px; }
 .list { list-style: none; padding: 0; margin: 0 0 40px; }
 .list li { padding: 10px 0; border-bottom: 1px solid var(--faint); }
