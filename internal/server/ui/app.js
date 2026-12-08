@@ -12,6 +12,8 @@
     pages: { render: pagesView },
     tags: { render: tagsView },
     map: { render: mapView },
+    changes: { render: changesView },
+    search: { render: searchView, nav: "" },
   };
 
   const state = { meta: null, route: null, seq: 0, dirty: false, editing: null };
@@ -298,6 +300,49 @@
     return head("Map", `${plural(g.nodes.length, "page", "pages")} and ${plural(g.edges.length, "link", "links")} between them. Bigger dots are linked to more; dashed ones are not written yet.`) +
       `<div id="map"></div>`;
   }
+
+  /* ---------- changes ---------- */
+  async function changesView() {
+    const c = await api("/api/changes?limit=40");
+    const ro = state.meta && state.meta.read_only;
+    const recent = c.recent.map((p) => `<li>${link(p.slug, p.title)}<small>${esc(ago(p.modified))}</small></li>`).join("");
+    const wanted = c.wanted.length
+      ? `<ul class="list">${c.wanted.map((w) => `<li>${link(w.slug, w.slug, "missing")}<small>${plural(w.from.length, "link", "links")}</small><p>from ${w.from.map((s) => link(s, s)).join(", ")}${ro ? "" : ` · <a href="#/edit/${esc(w.slug)}">write it</a>`}</p></li>`).join("")}</ul>`
+      : `<p class="empty">Every link leads to a page.</p>`;
+    const orphans = c.orphans.length
+      ? `<ul class="list">${c.orphans.map((p) => `<li>${link(p.slug, p.title)}<small>${esc(ago(p.modified))}</small></li>`).join("")}</ul>`
+      : `<p class="empty">Every page is linked from somewhere.</p>`;
+    return head("Changes", "What moved lately, and what needs looking after.") +
+      `<div class="two"><section><h3 class="section-label">Recently changed</h3><ul class="list">${recent}</ul></section>
+      <section><h3 class="section-label">Wanted</h3>${wanted}<h3 class="section-label">Nothing links here</h3>${orphans}</section></div>`;
+  }
+
+  /* ---------- search ---------- */
+  async function searchView(route) {
+    const q = route.q.get("q") || "";
+    $("#q").value = q;
+    if (!q.trim()) return `<div class="column">${head("Search", "Type in the box above.")}</div>`;
+    const rs = await api("/api/search?q=" + encodeURIComponent(q));
+    const snip = (pieces) => pieces.map((p) => (p.hit ? `<mark>${esc(p.text)}</mark>` : esc(p.text))).join("");
+    return `<div class="column">` + head("Search", `${plural(rs.length, "page", "pages")} for “${esc(q)}”`) +
+      (rs.length ? `<ul class="list">${rs.map((r) => `<li>${link(r.slug, r.title)}<p>${snip(r.snippet)}</p></li>`).join("")}</ul>` : `<p class="empty">Nothing found. ${state.meta && !state.meta.read_only ? `<a href="#/edit/${esc(q.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"))}">Start a page called ${esc(q)}</a>` : ""}</p>`) + "</div>";
+  }
+  let searchTimer = null;
+  $("#q").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const v = $("#q").value;
+      const target = "#/search?q=" + encodeURIComponent(v);
+      if (state.route && state.route.view === "search") history.replaceState(null, "", target), render();
+      else if (v.trim()) location.hash = target;
+    }, 200);
+  });
+  $("#find").addEventListener("submit", (e) => { e.preventDefault(); location.hash = "#/search?q=" + encodeURIComponent($("#q").value); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, textarea")) return;
+    if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
+    if (e.key === "e" && state.route && state.route.view === "page" && !(state.meta && state.meta.read_only)) location.hash = "#/edit/" + state.route.slug;
+  });
 
   /* ---------- start ---------- */
   async function start() {
