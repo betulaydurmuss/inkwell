@@ -9,6 +9,7 @@
   const VIEWS = {
     page: { render: readView, nav: "" },
     edit: { render: editView, nav: "" },
+    pages: { render: pagesView },
   };
 
   const state = { meta: null, route: null, seq: 0, dirty: false, editing: null };
@@ -259,6 +260,21 @@
     });
     show();
     src.focus();
+  }
+
+  /* ---------- pages ---------- */
+  async function pagesView() {
+    const pages = await api("/api/pages");
+    const groups = new Map();
+    for (const p of pages) {
+      const c = (p.title[0] || "#").toUpperCase();
+      const k = /\p{L}/u.test(c) ? c : "#";
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    }
+    const words = pages.reduce((n, p) => n + p.words, 0);
+    return head("Pages", `${plural(pages.length, "page", "pages")}, ${words.toLocaleString("en-GB")} words`) +
+      `<div class="az">${[...groups].map(([k, ps]) => `<section><h2>${esc(k)}</h2><ul>${ps.map((p) => `<li>${link(p.slug, p.title)}<small>${p.backlinks || ""}</small></li>`).join("")}</ul></section>`).join("")}</div>`;
   }
 
   /* ---------- start ---------- */
