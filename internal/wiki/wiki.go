@@ -84,6 +84,15 @@ type Wiki struct {
 	seen    map[string]file
 	loaded  time.Time
 	version int
+
+	subMu sync.Mutex
+	subs  map[chan Change]struct{}
+}
+
+// Change reports pages that were added, changed or removed.
+type Change struct {
+	Version int      `json:"version"`
+	Slugs   []string `json:"slugs"`
 }
 
 // Open reads every page under dir.
@@ -98,7 +107,7 @@ func Open(dir string, log *slog.Logger) (*Wiki, error) {
 	if !st.IsDir() {
 		return nil, fmt.Errorf("%s is not a directory", dir)
 	}
-	w := &Wiki{dir: dir, log: log}
+	w := &Wiki{dir: dir, log: log, subs: map[chan Change]struct{}{}}
 	if _, err := w.Scan(); err != nil {
 		return nil, err
 	}
@@ -245,6 +254,9 @@ func (w *Wiki) Scan() ([]string, error) {
 	w.mu.Lock()
 	w.seen = seen
 	w.mu.Unlock()
+	if len(changed) > 0 {
+		w.publish(changed)
+	}
 	return changed, nil
 }
 
@@ -622,4 +634,53 @@ func (w *Wiki) Preview(slug, src string) *markdown.Doc {
 		},
 		Tag: func(tag string) string { return "#/tags/" + tag },
 	})
+}
+
+// Subscribe returns a channel of changes and a function to stop them.
+func (w *Wiki) Subscribe() (<-chan Change, func()) {
+	ch := make(chan Change, 16)
+	w.subMu.Lock()
+	w.subs[ch] = struct{}{}
+	w.subMu.Unlock()
+	return ch, func() {
+		w.subMu.Lock()
+		defer w.subMu.Unlock()
+		if _, ok := w.subs[ch]; ok {
+			delete(w.subs, ch)
+			close(ch)
+		}
+	}
+}
+
+func (w *Wiki) publish(slugs []string) {
+	c := Change{Version: w.Version(), Slugs: slugs}
+	w.subMu.Lock()
+	defer w.subMu.Unlock()
+	for ch := range w.subs {
+		select {
+		case ch <- c:
+		default:
+		}
+	}
+}
+
+// Watch rescans the directory every interval until done is closed.
+func (w *Wiki) Watch(done <-chan struct{}, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-t.C:
+			changed, err := w.Scan()
+			if err != nil {
+				w.log.Warn("scan failed", "err", err)
+				continue
+			}
+			if len(changed) > 0 {
+				w.log.Info("pages changed", "pages", strings.Join(changed, ", "))
+			}
+		}
+	}
 }
