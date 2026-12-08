@@ -48,18 +48,35 @@
         d.x += Math.max(-20, Math.min(20, d.vx)) * heat;
         d.y += Math.max(-20, Math.min(20, d.vy)) * heat;
         d.vx *= 0.6; d.vy *= 0.6;
-        d.x = Math.max(40, Math.min(w - 40, d.x));
-        d.y = Math.max(24, Math.min(h - 24, d.y));
       }
     }
+    // Fit the drawing to the frame, leaving room on the right for labels.
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const d of nodes) {
+      x0 = Math.min(x0, d.x); x1 = Math.max(x1, d.x);
+      y0 = Math.min(y0, d.y); y1 = Math.max(y1, d.y);
+    }
+    const sx = (w - 220) / Math.max(x1 - x0, 1), sy = (h - 60) / Math.max(y1 - y0, 1);
+    const sc = Math.min(sx, sy, 3);
+    const ox = (w - 160 - (x1 - x0) * sc) / 2, oy = (h - (y1 - y0) * sc) / 2;
+    for (const d of nodes) {
+      d.x = ox + (d.x - x0) * sc;
+      d.y = oy + (d.y - y0) * sc;
+    }
+  }
+
+  // name turns the slug of a page not written yet into a readable title.
+  function name(slug) {
+    const s = slug.split("/").pop().replace(/-/g, " ");
+    return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
   /* draw fills an element with the map of a graph from /api/graph. open is
      called with a slug when a dot is clicked. */
   function draw(host, graph, open) {
     const W = 1000, H = 620;
-    const nodes = graph.nodes.map((p) => ({ slug: p.slug, title: p.title, size: p.backlinks, want: false }));
-    for (const w of graph.wanted) nodes.push({ slug: w.slug, title: w.slug, size: w.from.length, want: true });
+    const nodes = graph.nodes.map((p) => ({ slug: p.slug, title: p.title, size: p.backlinks + p.links, back: p.backlinks, want: false }));
+    for (const w of graph.wanted) nodes.push({ slug: w.slug, title: name(w.slug), size: w.from.length, back: w.from.length, want: true });
     const by = new Map(nodes.map((d) => [d.slug, d]));
     const edges = [];
     for (const e of graph.edges) if (by.has(e.from) && by.has(e.to)) edges.push({ s: by.get(e.from), t: by.get(e.to) });
@@ -75,10 +92,10 @@
     const labels = new Map();
     const dots = new Map();
     for (const d of nodes) {
-      const r = 3 + Math.sqrt(d.size) * 1.8;
+      const r = 2.5 + Math.sqrt(d.size) * 1.4;
       const c = el("circle", { cx: d.x.toFixed(1), cy: d.y.toFixed(1), r: r.toFixed(1), class: d.want ? "want" : "", tabindex: "0" });
       const title = el("title", {});
-      title.textContent = d.want ? `${d.title} (not written yet)` : `${d.title}: ${d.size} linked from`;
+      title.textContent = d.want ? `${d.title} (not written yet)` : `${d.title}: linked from ${d.back}`;
       c.appendChild(title);
       svg.appendChild(c);
       dots.set(d.slug, c);

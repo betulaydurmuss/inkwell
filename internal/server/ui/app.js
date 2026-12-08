@@ -297,7 +297,7 @@
   async function mapView() {
     const g = await api("/api/graph");
     VIEWS.map.after = () => window.InkMap.draw($("#map"), g, (slug) => { location.hash = "#/page/" + slug; });
-    return head("Map", `${plural(g.nodes.length, "page", "pages")} and ${plural(g.edges.length, "link", "links")} between them. Bigger dots are linked to more; dashed ones are not written yet.`) +
+    return head("Map", `${plural(g.nodes.length, "page", "pages")} and ${plural(g.edges.length, "link", "links")} between them. Bigger dots have more links; dashed ones are not written yet.`) +
       `<div id="map"></div>`;
   }
 
