@@ -86,6 +86,14 @@ func (r *renderer) inline(s string, links bool) (string, string) {
 				text.WriteByte(c)
 				i++
 			}
+		case c == '[' && links && strings.HasPrefix(s[i:], "[["):
+			if n, adv, ok := r.wikilink(s[i:]); ok {
+				add(n)
+				i += adv
+			} else {
+				text.WriteString("[[")
+				i += 2
+			}
 		case c == '[' && links:
 			if n, adv, ok := r.link(s[i:], false); ok {
 				add(n)
@@ -120,6 +128,15 @@ func (r *renderer) inline(s string, links bool) (string, string) {
 			}
 			add(d)
 			i += n
+		case c == '#' && links && r.opt.Tag != nil:
+			if tag, adv := tagAt(s, i); adv > 0 {
+				r.addTag(tag)
+				add(node{html: `<a class="tag" href="` + html.EscapeString(r.opt.Tag(tag)) + `">#` + html.EscapeString(tag) + `</a>`, plain: "#" + tag})
+				i += adv
+			} else {
+				text.WriteByte(c)
+				i++
+			}
 		case c == '\n':
 			t := text.String()
 			if strings.HasSuffix(t, "  ") {
@@ -292,6 +309,40 @@ func (r *renderer) link(s string, image bool) (node, int, bool) {
 	return node{html: `<a href="` + html.EscapeString(href) + `"` + t + `>` + lh + `</a>`, plain: lp}, adv, true
 }
 
+// wikilink reads [[Page]], [[Page|label]] or [[Page#Heading]].
+func (r *renderer) wikilink(s string) (node, int, bool) {
+	end := strings.Index(s, "]]")
+	if end < 0 || strings.ContainsAny(s[2:end], "[\n") {
+		return node{}, 0, false
+	}
+	inner := strings.TrimSpace(s[2:end])
+	if inner == "" {
+		return node{}, 0, false
+	}
+	target, label, _ := strings.Cut(inner, "|")
+	target = strings.TrimSpace(target)
+	page, frag, _ := strings.Cut(target, "#")
+	label = strings.TrimSpace(label)
+	if label == "" {
+		label = target
+		if page == "" {
+			label = frag
+		}
+	}
+	href, ok := "#", true
+	if r.opt.Wiki != nil {
+		href, ok = r.opt.Wiki(strings.TrimSpace(page), strings.TrimSpace(frag))
+	}
+	cls := "wikilink"
+	if !ok {
+		cls += " missing"
+	}
+	if page != "" {
+		r.addLink(strings.TrimSpace(page), label, "wiki")
+	}
+	return node{html: `<a class="` + cls + `" href="` + html.EscapeString(href) + `">` + html.EscapeString(label) + `</a>`, plain: label}, end + 2, true
+}
+
 func autolink(s string) (node, int, bool) {
 	end := strings.IndexByte(s, '>')
 	if end < 0 {
@@ -311,6 +362,30 @@ func autolink(s string) (node, int, bool) {
 		return node{}, 0, false
 	}
 	return node{html: `<a href="` + html.EscapeString(href) + `">` + html.EscapeString(u) + `</a>`, plain: u}, end + 1, true
+}
+
+// tagAt reads #tag at i: letters, digits, - _ and /, with at least one
+// letter, after a space or the start of the text.
+func tagAt(s string, i int) (string, int) {
+	if b := runeBefore(s, i); i > 0 && !unicode.IsSpace(b) && b != '(' {
+		return "", 0
+	}
+	j := i + 1
+	letter := false
+	for j < len(s) {
+		c, w := utf8.DecodeRuneInString(s[j:])
+		if unicode.IsLetter(c) {
+			letter = true
+		} else if !unicode.IsDigit(c) && c != '-' && c != '_' && c != '/' {
+			break
+		}
+		j += w
+	}
+	tag := strings.TrimRight(s[i+1:j], "-_/")
+	if !letter || tag == "" {
+		return "", 0
+	}
+	return strings.ToLower(tag), 1 + len(tag)
 }
 
 // SafeURL keeps http, https, mailto, relative and fragment links and
