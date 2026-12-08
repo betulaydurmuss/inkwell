@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inkwell</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <a class="site" id="site" href="#/">inkwell</a>
+    <nav class="nav" aria-label="Wiki">
+      <a href="#/pages" data-page="pages">Pages</a>
+      <a href="#/tags" data-page="tags">Tags</a>
+      <a href="#/map" data-page="map">Map</a>
+      <a href="#/changes" data-page="changes">Changes</a>
+    </nav>
+    <form class="find" id="find" role="search">
+      <input type="search" id="q" placeholder="Search" aria-label="Search the wiki" autocomplete="off">
+    </form>
+  </div>
+</header>
+<div class="notice" id="notice" hidden><span id="notice-text"></span> <a href="#" id="notice-go">Reload</a></div>
+<main id="page" class="page" tabindex="-1"></main>
+<footer class="foot" id="foot"></footer>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
