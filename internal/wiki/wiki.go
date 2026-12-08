@@ -538,3 +538,88 @@ func (w *Wiki) Edges() []Edge {
 	})
 	return out
 }
+
+// Save writes a page's source. base is the hash the editor started from;
+// when the file has changed since, Save refuses with ErrConflict. An
+// empty base creates a page and refuses if one exists.
+func (w *Wiki) Save(slug, src, base string) (*Page, error) {
+	if !ValidSlug(slug) {
+		return nil, ErrBadSlug
+	}
+	if len(src) > MaxPage {
+		return nil, ErrTooLarge
+	}
+	w.mu.RLock()
+	cur, exists := w.pages[slug]
+	w.mu.RUnlock()
+	path := filepath.Join(w.dir, filepath.FromSlash(slug)+".md")
+	if exists {
+		path = filepath.Join(w.dir, filepath.FromSlash(cur.Path))
+		// The file may have changed on disk since the last scan.
+		if b, err := os.ReadFile(path); err == nil && hash(string(b)) != base {
+			return nil, ErrConflict
+		}
+	} else if base != "" {
+		return nil, ErrConflict
+	} else if _, err := os.Stat(path); err == nil {
+		return nil, ErrConflict
+	}
+	if !strings.HasSuffix(src, "\n") {
+		src += "\n"
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return nil, err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".inkwell-*")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tmp.WriteString(src); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+		return nil, err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmp.Name())
+		return nil, err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		_ = os.Remove(tmp.Name())
+		return nil, err
+	}
+	if _, err := w.Scan(); err != nil {
+		return nil, err
+	}
+	p, ok := w.Page(slug)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return p, nil
+}
+
+// Preview renders source as it would appear on the page slug, without
+// saving it.
+func (w *Wiki) Preview(slug, src string) *markdown.Doc {
+	_, body := SplitFront(src)
+	w.mu.RLock()
+	names := w.names
+	w.mu.RUnlock()
+	return markdown.Render(body, markdown.Options{
+		Wiki: func(page, heading string) (string, bool) {
+			target, ok := slug, true
+			if page != "" {
+				k := SlugOf(page)
+				target, ok = names[k]
+				if !ok {
+					target = k
+				}
+			}
+			href := "#/page/" + target
+			if heading != "" {
+				href += "?h=" + markdown.Slug(heading)
+			}
+			return href, ok
+		},
+		Tag: func(tag string) string { return "#/tags/" + tag },
+	})
+}
