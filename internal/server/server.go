@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -70,6 +71,8 @@ func New(opt Options) *Server {
 	s.mux.Handle("POST /api/preview", s.guard(s.preview))
 	s.mux.Handle("GET /api/search", s.guard(s.search))
 	s.mux.Handle("GET /api/tags", s.guard(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.w.Tags()) }))
+	s.mux.Handle("GET /api/graph", s.guard(s.graph))
+	s.mux.Handle("GET /api/changes", s.guard(s.changes))
 	s.mux.Handle("GET /api/stream", s.guard(s.stream))
 	s.mux.Handle("GET /", uiHandler())
 	return s
@@ -286,6 +289,44 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		limit = min(n, 200)
 	}
 	writeJSON(w, http.StatusOK, s.w.Search(r.URL.Query().Get("q"), limit))
+}
+
+// Graph is the wiki as nodes and edges.
+type Graph struct {
+	Nodes  []PageBrief   `json:"nodes"`
+	Edges  []wiki.Edge   `json:"edges"`
+	Wanted []wiki.Wanted `json:"wanted"`
+}
+
+func (s *Server) graph(w http.ResponseWriter, _ *http.Request) {
+	g := Graph{Nodes: []PageBrief{}, Edges: s.w.Edges(), Wanted: s.w.Wanted()}
+	for _, p := range s.w.Pages() {
+		g.Nodes = append(g.Nodes, s.brief(p))
+	}
+	writeJSON(w, http.StatusOK, g)
+}
+
+// Changes is what the maintenance page lists.
+type Changes struct {
+	Recent  []PageBrief   `json:"recent"`
+	Wanted  []wiki.Wanted `json:"wanted"`
+	Orphans []PageBrief   `json:"orphans"`
+}
+
+func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
+	n := 30
+	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 {
+		n = min(v, 500)
+	}
+	c := Changes{Recent: []PageBrief{}, Wanted: s.w.Wanted(), Orphans: []PageBrief{}}
+	for _, p := range s.w.Recent(n) {
+		c.Recent = append(c.Recent, s.brief(p))
+	}
+	for _, p := range s.w.Orphans() {
+		c.Orphans = append(c.Orphans, s.brief(p))
+	}
+	sort.SliceStable(c.Orphans, func(i, j int) bool { return c.Orphans[i].Title < c.Orphans[j].Title })
+	writeJSON(w, http.StatusOK, c)
 }
 
 func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
