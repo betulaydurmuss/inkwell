@@ -341,6 +341,8 @@ func (r *renderer) list(lines []string, i int) int {
 				it.lines = append(it.lines, dedent(l, width))
 				i++
 				continue
+			case reItem.MatchString(l):
+				// The next item, of this list or another.
 			case !interrupts(l) && !blank(it.lines[len(it.lines)-1]):
 				it.lines = append(it.lines, l) // lazy continuation
 				i++
