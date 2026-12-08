@@ -1,0 +1,20 @@
+# Serves ./wiki from the host. The container listens on all of its own
+# interfaces, but the panel is published on the host's loopback only.
+services:
+  inkwell:
+    build:
+      context: ..
+    image: inkwell:local
+    command: ["serve", "-addr", "0.0.0.0:8751", "-listen-any", "/wiki"]
+    environment:
+      INKWELL_TOKEN: ${INKWELL_TOKEN:-change-me}
+    volumes:
+      - ../wiki:/wiki
+    ports:
+      - "127.0.0.1:8751:8751"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
